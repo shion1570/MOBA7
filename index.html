@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Browser MOBA 5v5</title>
+
+<style>
+
+body{
+margin:0;
+background:#111;
+color:white;
+font-family:sans-serif;
+text-align:center;
+}
+
+canvas{
+background:#1a1a1a;
+border:3px solid white;
+display:block;
+margin:auto;
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>Browser MOBA 5v5</h2>
+
+<div>
+
+Gold: <span id="gold">0</span> |
+Level: <span id="level">1</span> |
+Kills: <span id="kills">0</span> |
+Deaths: <span id="deaths">0</span>
+
+<div>
+Move: W A S D  
+Attack: SPACE  
+Skill1: N  
+Skill2: M
+</div>
+
+</div>
+
+<canvas id="game" width="1200" height="650"></canvas>
+
+<script>
+
+const canvas=document.getElementById("game")
+const ctx=canvas.getContext("2d")
+
+let keys={}
+document.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true)
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false)
+
+function dist(a,b){
+let dx=a.x-b.x
+let dy=a.y-b.y
+return Math.sqrt(dx*dx+dy*dy)
+}
+
+let player={
+x:200,
+y:320,
+hp:200,
+maxHp:200,
+atk:15,
+gold:0,
+level:1,
+exp:0,
+dead:false,
+respawn:0
+}
+
+let allies=[]
+let enemies=[]
+
+function spawnTeams(){
+
+for(let i=0;i<4;i++){
+
+allies.push({
+x:180,
+y:150+i*100,
+hp:160,
+atk:12,
+team:"blue",
+dead:false
+})
+
+}
+
+for(let i=0;i<5;i++){
+
+enemies.push({
+x:1000,
+y:150+i*100,
+hp:160,
+atk:12,
+team:"red",
+dead:false
+})
+
+}
+
+}
+
+spawnTeams()
+
+let towers=[
+{x:300,y:120,team:"blue",hp:400},
+{x:300,y:320,team:"blue",hp:400},
+{x:300,y:520,team:"blue",hp:400},
+
+{x:900,y:120,team:"red",hp:400},
+{x:900,y:320,team:"red",hp:400},
+{x:900,y:520,team:"red",hp:400}
+]
+
+let minions=[]
+
+function spawnMinions(){
+
+for(let i=0;i<3;i++){
+
+minions.push({x:200,y:120+i*200,team:"blue",hp:50})
+minions.push({x:1000,y:120+i*200,team:"red",hp:50})
+
+}
+
+}
+
+setInterval(spawnMinions,4000)
+
+let kills=0
+let deaths=0
+
+function attack(){
+
+for(let e of enemies){
+
+if(dist(player,e)<40){
+
+e.hp-=player.atk
+
+if(e.hp<=0){
+
+kills++
+player.gold+=200
+e.hp=160
+e.x=1000
+
+}
+
+}
+
+}
+
+}
+
+let cd1=0
+let cd2=0
+
+function skill1(){
+
+if(cd1>0)return
+cd1=120
+
+for(let e of enemies){
+
+if(dist(player,e)<120){
+
+e.hp-=40
+
+}
+
+}
+
+}
+
+function skill2(){
+
+if(cd2>0)return
+cd2=200
+
+for(let e of enemies){
+
+if(dist(player,e)<70){
+
+e.hp-=80
+
+}
+
+}
+
+}
+
+function ai(hero,target){
+
+if(hero.dead)return
+
+let dx=target.x-hero.x
+let dy=target.y-hero.y
+let d=Math.sqrt(dx*dx+dy*dy)
+
+if(d>5){
+
+hero.x+=dx/d
+hero.y+=dy/d
+
+}
+
+}
+
+function update(){
+
+if(cd1>0)cd1--
+if(cd2>0)cd2--
+
+if(player.dead){
+
+player.respawn--
+
+if(player.respawn<=0){
+
+player.dead=false
+player.hp=player.maxHp
+player.x=200
+player.y=320
+
+}
+
+return
+}
+
+if(keys["w"])player.y-=3
+if(keys["s"])player.y+=3
+if(keys["a"])player.x-=3
+if(keys["d"])player.x+=3
+
+if(keys[" "])attack()
+if(keys["n"])skill1()
+if(keys["m"])skill2()
+
+for(let a of allies){
+
+ai(a,enemies[0])
+
+}
+
+for(let e of enemies){
+
+ai(e,player)
+
+if(dist(e,player)<30){
+
+player.hp-=0.2
+
+}
+
+}
+
+if(player.hp<=0){
+
+player.dead=true
+player.respawn=300
+deaths++
+
+}
+
+for(let m of minions){
+
+if(m.team=="blue")m.x+=0.7
+else m.x-=0.7
+
+}
+
+}
+
+function hpbar(x,y,hp,max){
+
+ctx.fillStyle="red"
+ctx.fillRect(x-15,y-20,30,4)
+
+ctx.fillStyle="lime"
+ctx.fillRect(x-15,y-20,30*(hp/max),4)
+
+}
+
+function draw(){
+
+ctx.clearRect(0,0,1200,650)
+
+ctx.fillStyle="#333"
+
+ctx.fillRect(0,100,1200,40)
+ctx.fillRect(0,320,1200,40)
+ctx.fillRect(0,540,1200,40)
+
+for(let t of towers){
+
+ctx.fillStyle=t.team=="blue"?"cyan":"red"
+ctx.fillRect(t.x-20,t.y-20,40,40)
+
+}
+
+for(let m of minions){
+
+ctx.fillStyle=m.team=="blue"?"blue":"orange"
+ctx.fillRect(m.x-6,m.y-6,12,12)
+
+}
+
+for(let a of allies){
+
+ctx.fillStyle="cyan"
+ctx.beginPath()
+ctx.arc(a.x,a.y,10,0,Math.PI*2)
+ctx.fill()
+
+}
+
+for(let e of enemies){
+
+ctx.fillStyle="purple"
+ctx.beginPath()
+ctx.arc(e.x,e.y,10,0,Math.PI*2)
+ctx.fill()
+
+}
+
+if(!player.dead){
+
+ctx.fillStyle="lime"
+ctx.beginPath()
+ctx.arc(player.x,player.y,12,0,Math.PI*2)
+ctx.fill()
+
+hpbar(player.x,player.y,player.hp,player.maxHp)
+
+}
+
+document.getElementById("gold").innerText=player.gold
+document.getElementById("level").innerText=player.level
+document.getElementById("kills").innerText=kills
+document.getElementById("deaths").innerText=deaths
+
+}
+
+function loop(){
+
+update()
+draw()
+requestAnimationFrame(loop)
+
+}
+
+loop()
+
+</script>
+
+</body>
+</html>
